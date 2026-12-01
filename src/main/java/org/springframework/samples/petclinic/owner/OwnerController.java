@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import io.micrometer.core.instrument.Metrics;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -112,6 +114,8 @@ class OwnerController {
 			}
 			return "redirect:/owners";
 		}
+
+		Metrics.counter("petclinic.owner.search", "outcome", ownersResults.isEmpty() ? "empty" : "found").increment();
 
 		if (ownersResults.isEmpty()) {
 			// no owners found

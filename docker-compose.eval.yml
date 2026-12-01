@@ -1,0 +1,71 @@
+# Evaluation environment: PetClinic + Postgres + Datadog Agent.
+# Start:  APP_VERSION=$(git rev-parse --short HEAD) docker compose -f docker-compose.eval.yml up -d --build
+# Secrets come from a local .env file (never committed).
+name: petclinic-eval
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: petclinic
+      POSTGRES_PASSWORD: petclinic
+      POSTGRES_DB: petclinic
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U petclinic"]
+      interval: 5s
+      retries: 20
+
+  petclinic:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres,eval
+      POSTGRES_URL: jdbc:postgresql://postgres/petclinic
+      APP_VERSION: ${APP_VERSION:-dev}
+      APP_ENV: eval
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      DD_API_KEY: ${DD_API_KEY:-}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_METRICS_EXPORT_ENABLED: "true"
+      DD_AGENT_HOST: datadog-agent
+      DD_SERVICE: petclinic
+      DD_ENV: eval
+      DD_VERSION: ${APP_VERSION:-dev}
+      DD_LOGS_INJECTION: "true"
+    labels:
+      com.datadoghq.tags.service: petclinic
+      com.datadoghq.tags.env: eval
+      com.datadoghq.tags.version: ${APP_VERSION:-dev}
+      com.datadoghq.ad.logs: '[{"source": "java", "service": "petclinic"}]'
+
+  datadog-agent:
+    image: gcr.io/datadoghq/agent:7
+    environment:
+      DD_API_KEY: ${DD_API_KEY:-}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_ENV: eval
+      DD_HOSTNAME: petclinic-eval-host
+      DD_APM_ENABLED: "true"
+      DD_APM_NON_LOCAL_TRAFFIC: "true"
+      DD_LOGS_ENABLED: "true"
+      DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "true"
+      DD_CONTAINER_EXCLUDE_LOGS: "name:datadog-agent"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc/:/host/proc/:ro
+      - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+
+volumes:
+  pgdata:
+
+networks:
+  default:
+    name: petclinic-eval

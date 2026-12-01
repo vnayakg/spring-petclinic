@@ -50,3 +50,6 @@ _site/
 ### JMeter ###
 jmeter.log
 *.jtl
+
+# Evaluation environment secrets
+.env

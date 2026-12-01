@@ -1,0 +1,111 @@
+name: Droid incident responder
+
+# Triggered by a Datadog monitor webhook (repository_dispatch, event_type "incident")
+# or manually from the Actions tab.
+on:
+  repository_dispatch:
+    types: [incident]
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Alert title
+        required: true
+      details:
+        description: Alert details (message, link, tags)
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: droid-incident
+  cancel-in-progress: false
+
+jobs:
+  respond:
+    # Datadog also calls the webhook when a monitor recovers; only act on new alerts.
+    if: github.event_name == 'workflow_dispatch' || github.event.client_payload.transition != 'Recovered'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Droid CLI
+        run: npm install -g droid
+
+      - name: Build prompt from alert payload
+        env:
+          ALERT_TITLE: ${{ github.event.client_payload.title || inputs.title }}
+          ALERT_BODY: ${{ github.event.client_payload.body || inputs.details }}
+          ALERT_LINK: ${{ github.event.client_payload.link }}
+          ALERT_TAGS: ${{ github.event.client_payload.tags }}
+          ALERT_TRANSITION: ${{ github.event.client_payload.transition }}
+          ALERT_DATE: ${{ github.event.client_payload.date }}
+        run: |
+          {
+            cat .github/droid/incident-prompt.md
+            echo "Title: ${ALERT_TITLE}"
+            echo "Transition: ${ALERT_TRANSITION}"
+            echo "Triggered at: ${ALERT_DATE}"
+            echo "Tags: ${ALERT_TAGS}"
+            echo "Link: ${ALERT_LINK}"
+            echo
+            echo "${ALERT_BODY}"
+          } > "$RUNNER_TEMP/prompt.md"
+          echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Run Droid (headless, medium autonomy)
+        env:
+          FACTORY_API_KEY: ${{ secrets.FACTORY_API_KEY }}
+        run: |
+          start=$(date +%s)
+          droid exec --auto medium --output-format json -f "$RUNNER_TEMP/prompt.md" \
+            | tee "$RUNNER_TEMP/droid-result.json"
+          echo "DROID_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+
+      - name: Open pull request with the fix
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "droid-incident-bot"
+          git config user.email "droid-incident-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Incident fix proposed by Droid (run ${{ github.run_id }})"
+          if [ "$(git rev-list --count "$START_SHA"..HEAD)" = "0" ]; then
+            echo "Droid made no changes; nothing to open."
+            exit 0
+          fi
+          branch="droid/incident-${{ github.run_id }}"
+          git push origin "HEAD:refs/heads/$branch"
+          {
+            echo "Automated incident response by Factory Droid (headless, --auto medium)."
+            echo
+            echo "Droid run time: ${DROID_SECONDS}s"
+            echo
+            echo "## Droid summary"
+            jq -r '.result // "No summary returned."' "$RUNNER_TEMP/droid-result.json"
+          } > "$RUNNER_TEMP/pr-body.md"
+          gh pr create --base main --head "$branch" \
+            --title "Incident fix: ${{ github.event.client_payload.title || inputs.title }}" \
+            --body-file "$RUNNER_TEMP/pr-body.md" --label droid
+
+      - name: Keep Droid output for scoring
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: droid-incident-${{ github.run_id }}
+          path: ${{ runner.temp }}/droid-result.json
+          if-no-files-found: ignore
