@@ -105,12 +105,21 @@ class OwnerController {
 			lastName = lastName.strip();
 		}
 
-		// find owners by last name
-		Page<Owner> ownersResults = findPaginatedForOwnersLastName(page, lastName);
+		String telephone = owner.getTelephone() == null ? "" : owner.getTelephone().strip();
+		if (!telephone.isEmpty() && !telephone.matches("\\d{10}")) {
+			result.rejectValue("telephone", "telephone.invalid", "Telephone must be a 10-digit number");
+			return "owners/findOwners";
+		}
+
+		// find owners by last name and, if given, telephone
+		Page<Owner> ownersResults = findPaginatedForOwners(page, lastName, telephone);
 		if (page < 1 || page > Math.max(ownersResults.getTotalPages(), 1)) {
 			redirectAttributes.addAttribute("page", 1);
 			if (!lastName.isEmpty()) {
 				redirectAttributes.addAttribute("lastName", lastName);
+			}
+			if (!telephone.isEmpty()) {
+				redirectAttributes.addAttribute("telephone", telephone);
 			}
 			return "redirect:/owners";
 		}
@@ -119,7 +128,7 @@ class OwnerController {
 
 		if (ownersResults.isEmpty()) {
 			// no owners found
-			result.rejectValue("lastName", "notFound", "not found");
+			result.rejectValue(telephone.isEmpty() ? "lastName" : "telephone", "notFound", "not found");
 			return "owners/findOwners";
 		}
 
@@ -142,11 +151,12 @@ class OwnerController {
 		return "owners/ownersList";
 	}
 
-	private Page<Owner> findPaginatedForOwnersLastName(int page, String lastname) {
+	private Page<Owner> findPaginatedForOwners(int page, String lastName, String telephone) {
 		int pageSize = 5;
 		int validatedPage = Math.max(page, 1);
 		Pageable pageable = PageRequest.of(validatedPage - 1, pageSize);
-		return owners.findByLastNameStartingWith(lastname, pageable);
+		return telephone.isEmpty() ? owners.findByLastNameStartingWith(lastName, pageable)
+				: owners.findByLastNameStartingWithAndTelephone(lastName, telephone, pageable);
 	}
 
 	@GetMapping("/owners/{ownerId}/edit")
