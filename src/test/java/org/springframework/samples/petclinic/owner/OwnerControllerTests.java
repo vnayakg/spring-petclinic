@@ -207,6 +207,24 @@ class OwnerControllerTests {
 	}
 
 	@Test
+	void processFindFormByLastNameAndTelephone() throws Exception {
+		when(this.owners.findByLastNameStartingWithAndTelephone(eq("Franklin"), eq("6085551023"), any(Pageable.class)))
+			.thenReturn(new PageImpl<>(List.of(george())));
+		mockMvc.perform(get("/owners?page=1").param("lastName", "Franklin").param("telephone", "6085551023"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(view().name("redirect:/owners/" + TEST_OWNER_ID));
+	}
+
+	@Test
+	void processFindFormWhitespaceOnlyTelephoneReturnsAllOwners() throws Exception {
+		when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class)))
+			.thenReturn(new PageImpl<>(List.of(george(), new Owner())));
+		mockMvc.perform(get("/owners?page=1").param("telephone", "  "))
+			.andExpect(status().isOk())
+			.andExpect(view().name("owners/ownersList"));
+	}
+
+	@Test
 	void processFindFormByTelephoneNotFound() throws Exception {
 		when(this.owners.findByLastNameStartingWithAndTelephone(anyString(), anyString(), any(Pageable.class)))
 			.thenReturn(new PageImpl<>(List.of()));
