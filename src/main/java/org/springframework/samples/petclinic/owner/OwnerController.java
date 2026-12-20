@@ -77,15 +77,38 @@ class OwnerController {
 	}
 
 	@PostMapping("/owners/new")
-	public String processCreationForm(@Valid Owner owner, BindingResult result, RedirectAttributes redirectAttributes) {
+	public String processCreationForm(@Valid Owner owner, BindingResult result, Model model,
+			RedirectAttributes redirectAttributes) {
 		if (result.hasErrors()) {
 			redirectAttributes.addFlashAttribute("error", "There was an error in creating the owner.");
+			return VIEWS_OWNER_CREATE_OR_UPDATE_FORM;
+		}
+
+		if (rejectIfDuplicate(owner, null, result, model)) {
 			return VIEWS_OWNER_CREATE_OR_UPDATE_FORM;
 		}
 
 		this.owners.save(owner);
 		redirectAttributes.addFlashAttribute("message", "New Owner Created");
 		return "redirect:/owners/" + owner.getId();
+	}
+
+	/**
+	 * Rejects the form if another owner with the same first name, last name
+	 * (case-insensitive) and telephone already exists.
+	 * @param owner the submitted owner
+	 * @param ownerId the id of the owner being edited, or {@code null} when creating
+	 * @return {@code true} if a duplicate was found and the form was rejected
+	 */
+	private boolean rejectIfDuplicate(Owner owner, Integer ownerId, BindingResult result, Model model) {
+		Optional<Owner> existing = this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone(
+				owner.getFirstName().strip(), owner.getLastName().strip(), owner.getTelephone());
+		if (existing.isEmpty() || Objects.equals(existing.get().getId(), ownerId)) {
+			return false;
+		}
+		result.reject("duplicateOwner", "An owner with the same name and telephone already exists.");
+		model.addAttribute("duplicateOwner", existing.get());
+		return true;
 	}
 
 	@GetMapping("/owners/find")
@@ -156,7 +179,7 @@ class OwnerController {
 
 	@PostMapping("/owners/{ownerId}/edit")
 	public String processUpdateOwnerForm(@Valid Owner owner, BindingResult result, @PathVariable("ownerId") int ownerId,
-			RedirectAttributes redirectAttributes) {
+			Model model, RedirectAttributes redirectAttributes) {
 		if (result.hasErrors()) {
 			redirectAttributes.addFlashAttribute("error", "There was an error in updating the owner.");
 			return VIEWS_OWNER_CREATE_OR_UPDATE_FORM;
@@ -166,6 +189,10 @@ class OwnerController {
 			result.rejectValue("id", "mismatch", "The owner ID in the form does not match the URL.");
 			redirectAttributes.addFlashAttribute("error", "Owner ID mismatch. Please try again.");
 			return "redirect:/owners/{ownerId}/edit";
+		}
+
+		if (rejectIfDuplicate(owner, ownerId, result, model)) {
+			return VIEWS_OWNER_CREATE_OR_UPDATE_FORM;
 		}
 
 		owner.setId(ownerId);

@@ -96,6 +96,21 @@ class ClinicServiceTests {
 	}
 
 	@Test
+	void shouldFindDuplicateOwnerByNameIgnoringCaseAndTelephone() {
+		Optional<Owner> owner = this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone("george",
+				"FRANKLIN", "6085551023");
+		assertThat(owner).isPresent();
+		assertThat(owner.get().getId()).isEqualTo(1);
+
+		assertThat(this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone("George", "Franklin",
+				"6085550000"))
+			.isEmpty();
+		assertThat(this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone("Georgina", "Franklin",
+				"6085551023"))
+			.isEmpty();
+	}
+
+	@Test
 	void shouldFindSingleOwnerWithPet() {
 		Optional<Owner> optionalOwner = this.owners.findById(1);
 		assertThat(optionalOwner).isPresent();

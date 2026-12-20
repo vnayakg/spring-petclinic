@@ -33,6 +33,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -44,6 +45,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -120,6 +122,80 @@ class OwnerControllerTests {
 				.param("city", "London")
 				.param("telephone", "1316761638"))
 			.andExpect(status().is3xxRedirection());
+	}
+
+	@Test
+	void processCreationFormRejectsDuplicateOwner() throws Exception {
+		given(this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone("george", "FRANKLIN",
+				"6085551023"))
+			.willReturn(Optional.of(george()));
+
+		mockMvc
+			.perform(post("/owners/new").param("firstName", "george")
+				.param("lastName", "FRANKLIN")
+				.param("address", "1 Other Street")
+				.param("city", "Madison")
+				.param("telephone", "6085551023"))
+			.andExpect(status().isOk())
+			.andExpect(model().attributeHasErrors("owner"))
+			.andExpect(model().attribute("duplicateOwner", hasProperty("id", is(TEST_OWNER_ID))))
+			.andExpect(view().name("owners/createOrUpdateOwnerForm"))
+			.andExpect(content().string(containsString("href=\"/owners/" + TEST_OWNER_ID + "\"")));
+
+		verify(this.owners, never()).save(any(Owner.class));
+	}
+
+	@Test
+	void processCreationFormAllowsSameNameWithDifferentTelephone() throws Exception {
+		given(this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone("George", "Franklin",
+				"6085551023"))
+			.willReturn(Optional.of(george()));
+
+		mockMvc
+			.perform(post("/owners/new").param("firstName", "George")
+				.param("lastName", "Franklin")
+				.param("address", "1 Other Street")
+				.param("city", "Madison")
+				.param("telephone", "6085559999"))
+			.andExpect(status().is3xxRedirection());
+
+		verify(this.owners).save(any(Owner.class));
+	}
+
+	@Test
+	void processUpdateOwnerFormNotBlockedByOwnRecord() throws Exception {
+		given(this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone("George", "Franklin",
+				"6085551023"))
+			.willReturn(Optional.of(george()));
+
+		mockMvc
+			.perform(post("/owners/{ownerId}/edit", TEST_OWNER_ID).param("firstName", "George")
+				.param("lastName", "Franklin")
+				.param("address", "2 New Address")
+				.param("city", "Madison")
+				.param("telephone", "6085551023"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(view().name("redirect:/owners/{ownerId}"));
+	}
+
+	@Test
+	void processUpdateOwnerFormRejectsDuplicateOfAnotherOwner() throws Exception {
+		Owner other = george();
+		other.setId(2);
+		given(this.owners.findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone("George", "Franklin",
+				"6085551023"))
+			.willReturn(Optional.of(other));
+
+		mockMvc
+			.perform(post("/owners/{ownerId}/edit", TEST_OWNER_ID).param("firstName", "George")
+				.param("lastName", "Franklin")
+				.param("address", "2 New Address")
+				.param("city", "Madison")
+				.param("telephone", "6085551023"))
+			.andExpect(status().isOk())
+			.andExpect(model().attributeHasErrors("owner"))
+			.andExpect(model().attribute("duplicateOwner", hasProperty("id", is(2))))
+			.andExpect(view().name("owners/createOrUpdateOwnerForm"));
 	}
 
 	@Test

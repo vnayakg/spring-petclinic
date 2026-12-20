@@ -59,4 +59,17 @@ public interface OwnerRepository extends JpaRepository<Owner, Integer> {
 	 */
 	Optional<Owner> findById(Integer id);
 
+	/**
+	 * Retrieve the first {@link Owner} whose first and last name match the given values
+	 * (ignoring case) and whose telephone matches exactly. Used to detect duplicate owner
+	 * registrations.
+	 * @param firstName the first name to match (case-insensitive)
+	 * @param lastName the last name to match (case-insensitive)
+	 * @param telephone the telephone to match
+	 * @return an {@link Optional} containing a matching {@link Owner}, or an empty
+	 * {@link Optional} if none exists
+	 */
+	Optional<Owner> findFirstByFirstNameIgnoreCaseAndLastNameIgnoreCaseAndTelephone(String firstName, String lastName,
+			String telephone);
+
 }
