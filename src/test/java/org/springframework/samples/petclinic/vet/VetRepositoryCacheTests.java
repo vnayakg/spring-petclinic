@@ -28,4 +28,23 @@ class VetRepositoryCacheTests {
 		assertThat(names).contains("surgery");
 	}
 
+	@Autowired
+	private org.springframework.cache.CacheManager cacheManager;
+
+	@Test
+	void specialtyFilterQueriesAreNotCached() {
+		org.springframework.data.domain.Pageable p = org.springframework.data.domain.PageRequest.of(0, 5);
+		String unknown = "no-such-specialty";
+		vets.findDistinctBySpecialtiesName(unknown, p);
+		vets.findDistinctBySpecialtiesName("surgery", p);
+		org.springframework.cache.Cache cache = cacheManager.getCache("vets");
+		assertThat(cache).isNotNull();
+		assertThat(cache.get(unknown)).isNull();
+		assertThat(cache.get("surgery")).isNull();
+		assertThat(cache.get(org.springframework.cache.interceptor.SimpleKey.EMPTY)).isNull();
+		assertThat(
+				((org.springframework.cache.caffeine.CaffeineCache) cache).getNativeCache().asMap().keySet().toString())
+			.doesNotContain(unknown);
+	}
+
 }
