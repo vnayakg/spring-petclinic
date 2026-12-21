@@ -292,6 +292,7 @@ class OwnerControllerTests {
 			.andExpect(model().attribute("owner", hasProperty("pets", not(empty()))))
 			.andExpect(model().attribute("owner",
 					hasProperty("pets", hasItem(hasProperty("visits", hasSize(greaterThan(0)))))))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("0 months")))
 			.andExpect(view().name("owners/ownerDetails"));
 	}
 
