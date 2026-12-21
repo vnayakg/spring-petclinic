@@ -17,6 +17,10 @@
 package org.springframework.samples.petclinic.owner;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -116,6 +120,48 @@ class VisitControllerTests {
 			.andExpect(model().attributeHasFieldErrors("visit", "description"))
 			.andExpect(status().isOk())
 			.andExpect(view().name("pets/createOrUpdateVisitForm"));
+	}
+
+	private Visit addVisit(int id, LocalDate date) {
+		Pet pet = this.owners.findById(TEST_OWNER_ID).get().getPet(TEST_PET_ID);
+		Visit visit = new Visit();
+		visit.setId(id);
+		visit.setDate(date);
+		visit.setDescription("checkup");
+		pet.addVisit(visit);
+		return visit;
+	}
+
+	@Test
+	void cancelFutureVisit() throws Exception {
+		addVisit(10, LocalDate.now().plusDays(3));
+		mockMvc.perform(post("/owners/{o}/pets/{p}/visits/{v}/cancel", TEST_OWNER_ID, TEST_PET_ID, 10))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(flash().attribute("message", "Visit cancelled"));
+		Pet pet = this.owners.findById(TEST_OWNER_ID).get().getPet(TEST_PET_ID);
+		org.assertj.core.api.Assertions.assertThat(pet.getVisits()).isEmpty();
+		verify(this.owners).save(any(Owner.class));
+	}
+
+	@Test
+	void cancelPastVisitIsRejected() throws Exception {
+		addVisit(11, LocalDate.now().minusDays(1));
+		mockMvc.perform(post("/owners/{o}/pets/{p}/visits/{v}/cancel", TEST_OWNER_ID, TEST_PET_ID, 11))
+			.andExpect(status().isBadRequest());
+		verify(this.owners, never()).save(any(Owner.class));
+	}
+
+	@Test
+	void cancelUnknownVisitIsRejected() throws Exception {
+		mockMvc.perform(post("/owners/{o}/pets/{p}/visits/{v}/cancel", TEST_OWNER_ID, TEST_PET_ID, 99))
+			.andExpect(status().isNotFound());
+		verify(this.owners, never()).save(any(Owner.class));
+	}
+
+	@Test
+	void cancelViaGetIsNotAllowed() throws Exception {
+		mockMvc.perform(get("/owners/{o}/pets/{p}/visits/{v}/cancel", TEST_OWNER_ID, TEST_PET_ID, 10))
+			.andExpect(status().isMethodNotAllowed());
 	}
 
 }

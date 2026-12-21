@@ -29,6 +29,8 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.validation.Valid;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -112,6 +114,27 @@ class VisitController {
 		this.owners.save(owner);
 		Metrics.counter("petclinic.visit.booked").increment();
 		redirectAttributes.addFlashAttribute("message", "Your visit has been booked");
+		return "redirect:/owners/{ownerId}";
+	}
+
+	@PostMapping("/owners/{ownerId}/pets/{petId}/visits/{visitId}/cancel")
+	public String cancelVisit(@ModelAttribute Owner owner, @ModelAttribute Pet pet,
+			@ModelAttribute("visit") Visit blankVisit, @PathVariable int visitId,
+			RedirectAttributes redirectAttributes) {
+		// drop the blank visit added by loadPetWithVisit so it is never persisted
+		pet.getVisits().remove(blankVisit);
+		Visit target = pet.getVisits()
+			.stream()
+			.filter(v -> v.getId() != null && v.getId() == visitId)
+			.findFirst()
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Visit not found"));
+		if (target.getDate() == null || !target.getDate().isAfter(LocalDate.now())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only upcoming visits can be cancelled");
+		}
+		pet.getVisits().remove(target);
+		this.owners.save(owner);
+		Metrics.counter("petclinic.visit.cancelled").increment();
+		redirectAttributes.addFlashAttribute("message", "Visit cancelled");
 		return "redirect:/owners/{ownerId}";
 	}
 
