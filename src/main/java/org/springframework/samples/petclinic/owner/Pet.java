@@ -53,7 +53,7 @@ public class Pet extends NamedEntity {
 	@JoinColumn(name = "type_id")
 	private PetType type;
 
-	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
 	@JoinColumn(name = "pet_id")
 	@OrderBy("date ASC")
 	private final Set<Visit> visits = new LinkedHashSet<>();
@@ -76,6 +76,10 @@ public class Pet extends NamedEntity {
 
 	public Collection<Visit> getVisits() {
 		return this.visits;
+	}
+
+	public boolean removeVisit(Visit visit) {
+		return getVisits().remove(visit);
 	}
 
 	public void addVisit(Visit visit) {

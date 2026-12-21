@@ -59,6 +59,10 @@ public class Visit extends BaseEntity {
 		this.date = date;
 	}
 
+	public boolean isUpcoming() {
+		return this.date != null && this.date.isAfter(LocalDate.now());
+	}
+
 	public String getDescription() {
 		return this.description;
 	}
