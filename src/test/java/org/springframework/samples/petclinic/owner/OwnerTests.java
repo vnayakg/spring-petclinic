@@ -15,6 +15,8 @@
  */
 package org.springframework.samples.petclinic.owner;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,6 +35,21 @@ class OwnerTests {
 
 		assertTrue(owner.getPets().contains(pet));
 		assertEquals(1, owner.getPets().size());
+	}
+
+	@Test
+	void ageInMonths() {
+		LocalDate today = LocalDate.of(2026, 12, 21);
+		Pet pet = new Pet();
+		assertEquals(0, pet.getAgeInMonths(today));
+		pet.setBirthDate(today);
+		assertEquals(0, pet.getAgeInMonths(today));
+		pet.setBirthDate(LocalDate.of(2026, 7, 22));
+		assertEquals(4, pet.getAgeInMonths(today));
+		pet.setBirthDate(LocalDate.of(2023, 12, 21));
+		assertEquals(36, pet.getAgeInMonths(today));
+		pet.setBirthDate(today.plusDays(1));
+		assertEquals(0, pet.getAgeInMonths(today));
 	}
 
 	@Test
