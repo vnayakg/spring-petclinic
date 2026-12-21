@@ -72,7 +72,7 @@ public interface VetRepository extends Repository<Vet, Integer> {
 	 * @return the specialty names
 	 */
 	@Transactional(readOnly = true)
-	@Cacheable("vets")
+	@Cacheable(cacheNames = "vets", key = "'specialtyNames'")
 	@Query("SELECT s.name FROM Specialty s ORDER BY s.name")
 	List<String> findAllSpecialtyNames() throws DataAccessException;
 
