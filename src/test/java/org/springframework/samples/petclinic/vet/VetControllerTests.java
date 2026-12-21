@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -34,6 +35,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -89,6 +91,37 @@ class VetControllerTests {
 			.andExpect(model().attributeExists("listVets"))
 			.andExpect(view().name("vets/vetList"));
 
+	}
+
+	@Test
+	void showVetListFiltersBySpecialty() throws Exception {
+		given(this.vets.findAllSpecialtyNames()).willReturn(List.of("radiology", "surgery"));
+		given(this.vets.findDistinctBySpecialtiesName(eq("radiology"), any(Pageable.class)))
+			.willReturn(new PageImpl<Vet>(Lists.newArrayList(helen())));
+
+		mockMvc.perform(get("/vets.html").param("specialty", "radiology"))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("specialty", "radiology"))
+			.andExpect(model().attribute("specialtyNames", List.of("radiology", "surgery")))
+			.andExpect(model().attribute("listVets", org.hamcrest.Matchers.hasSize(1)))
+			.andExpect(view().name("vets/vetList"));
+	}
+
+	@Test
+	void showVetListUnknownSpecialtyIsEmpty() throws Exception {
+		given(this.vets.findDistinctBySpecialtiesName(eq("nope"), any(Pageable.class))).willReturn(Page.empty());
+
+		mockMvc.perform(get("/vets.html").param("specialty", "nope"))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("listVets", List.of()));
+	}
+
+	@Test
+	void showVetListBlankSpecialtyMeansAll() throws Exception {
+		mockMvc.perform(get("/vets.html").param("specialty", ""))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("specialty", (Object) null))
+			.andExpect(model().attribute("listVets", org.hamcrest.Matchers.hasSize(2)));
 	}
 
 	@Test

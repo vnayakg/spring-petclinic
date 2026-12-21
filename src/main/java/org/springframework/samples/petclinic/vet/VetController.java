@@ -43,29 +43,38 @@ class VetController {
 	}
 
 	@GetMapping("/vets.html")
-	public String showVetList(@RequestParam(defaultValue = "1") int page, Model model,
-			RedirectAttributes redirectAttributes) {
-		Page<Vet> paginated = findPaginated(page);
+	public String showVetList(@RequestParam(defaultValue = "1") int page,
+			@RequestParam(required = false) String specialty, Model model, RedirectAttributes redirectAttributes) {
+		String filter = (specialty == null || specialty.isBlank()) ? null : specialty;
+		Page<Vet> paginated = findPaginated(page, filter);
 		if (page < 1 || page > Math.max(paginated.getTotalPages(), 1)) {
 			redirectAttributes.addAttribute("page", 1);
+			if (filter != null) {
+				redirectAttributes.addAttribute("specialty", filter);
+			}
 			return "redirect:/vets.html";
 		}
-		return addPaginationModel(page, paginated, model);
+		return addPaginationModel(page, filter, paginated, model);
 	}
 
-	private String addPaginationModel(int page, Page<Vet> paginated, Model model) {
+	private String addPaginationModel(int page, String specialty, Page<Vet> paginated, Model model) {
 		List<Vet> listVets = paginated.getContent();
 		model.addAttribute("currentPage", page);
 		model.addAttribute("totalPages", paginated.getTotalPages());
 		model.addAttribute("totalItems", paginated.getTotalElements());
 		model.addAttribute("listVets", listVets);
+		model.addAttribute("specialty", specialty);
+		model.addAttribute("specialtyNames", vetRepository.findAllSpecialtyNames());
 		return "vets/vetList";
 	}
 
-	private Page<Vet> findPaginated(int page) {
+	private Page<Vet> findPaginated(int page, String specialty) {
 		int pageSize = 5;
 		int safePage = Math.max(page, 1);
 		Pageable pageable = PageRequest.of(safePage - 1, pageSize);
+		if (specialty != null) {
+			return vetRepository.findDistinctBySpecialtiesName(specialty, pageable);
+		}
 		return vetRepository.findAll(pageable);
 	}
 
