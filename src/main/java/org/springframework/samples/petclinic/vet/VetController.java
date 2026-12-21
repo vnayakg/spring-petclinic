@@ -20,6 +20,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,18 +39,27 @@ class VetController {
 
 	private final VetRepository vetRepository;
 
-	public VetController(VetRepository vetRepository) {
+	private final SpecialtyRepository specialtyRepository;
+
+	public VetController(VetRepository vetRepository, SpecialtyRepository specialtyRepository) {
 		this.vetRepository = vetRepository;
+		this.specialtyRepository = specialtyRepository;
 	}
 
 	@GetMapping("/vets.html")
-	public String showVetList(@RequestParam(defaultValue = "1") int page, Model model,
-			RedirectAttributes redirectAttributes) {
-		Page<Vet> paginated = findPaginated(page);
+	public String showVetList(@RequestParam(defaultValue = "1") int page,
+			@RequestParam(required = false) String specialty, Model model, RedirectAttributes redirectAttributes) {
+		String filter = (specialty == null || specialty.isBlank()) ? null : specialty;
+		Page<Vet> paginated = findPaginated(page, filter);
 		if (page < 1 || page > Math.max(paginated.getTotalPages(), 1)) {
 			redirectAttributes.addAttribute("page", 1);
+			if (filter != null) {
+				redirectAttributes.addAttribute("specialty", filter);
+			}
 			return "redirect:/vets.html";
 		}
+		model.addAttribute("specialty", filter);
+		model.addAttribute("specialties", specialtyRepository.findAll(Sort.by("name")));
 		return addPaginationModel(page, paginated, model);
 	}
 
@@ -62,10 +72,13 @@ class VetController {
 		return "vets/vetList";
 	}
 
-	private Page<Vet> findPaginated(int page) {
+	private Page<Vet> findPaginated(int page, String specialty) {
 		int pageSize = 5;
 		int safePage = Math.max(page, 1);
 		Pageable pageable = PageRequest.of(safePage - 1, pageSize);
+		if (specialty != null) {
+			return vetRepository.findBySpecialtiesName(specialty, pageable);
+		}
 		return vetRepository.findAll(pageable);
 	}
 

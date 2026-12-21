@@ -22,8 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.aot.DisabledInAotMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -34,6 +36,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -52,6 +56,9 @@ class VetControllerTests {
 
 	@MockitoBean
 	private VetRepository vets;
+
+	@MockitoBean
+	private SpecialtyRepository specialties;
 
 	private Vet james() {
 		Vet james = new Vet();
@@ -73,12 +80,20 @@ class VetControllerTests {
 		return helen;
 	}
 
+	private Specialty radiology() {
+		Specialty radiology = new Specialty();
+		radiology.setId(1);
+		radiology.setName("radiology");
+		return radiology;
+	}
+
 	@BeforeEach
 	void setup() {
 		given(this.vets.findAll()).willReturn(Lists.newArrayList(james(), helen()));
 		given(this.vets.findAll(any(Pageable.class)))
 			.willReturn(new PageImpl<Vet>(Lists.newArrayList(james(), helen())));
 
+		given(this.specialties.findAll(any(Sort.class))).willReturn(List.of(radiology()));
 	}
 
 	@Test
@@ -89,6 +104,41 @@ class VetControllerTests {
 			.andExpect(model().attributeExists("listVets"))
 			.andExpect(view().name("vets/vetList"));
 
+	}
+
+	@Test
+	void filtersBySpecialty() throws Exception {
+		given(this.vets.findBySpecialtiesName(eq("radiology"), any(Pageable.class)))
+			.willReturn(new PageImpl<Vet>(Lists.newArrayList(helen())));
+		mockMvc.perform(get("/vets.html").param("specialty", "radiology"))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("specialty", "radiology"))
+			.andExpect(model().attribute("listVets", hasSize(1)))
+			.andExpect(model().attributeExists("specialties"));
+	}
+
+	@Test
+	void unknownSpecialtyShowsEmptyList() throws Exception {
+		given(this.vets.findBySpecialtiesName(eq("nope"), any(Pageable.class))).willReturn(Page.empty());
+		mockMvc.perform(get("/vets.html").param("specialty", "nope"))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("listVets", hasSize(0)));
+	}
+
+	@Test
+	void blankSpecialtyBehavesLikeAll() throws Exception {
+		mockMvc.perform(get("/vets.html").param("specialty", ""))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("listVets", hasSize(2)));
+	}
+
+	@Test
+	void redirectKeepsSpecialty() throws Exception {
+		given(this.vets.findBySpecialtiesName(eq("radiology"), any(Pageable.class)))
+			.willReturn(new PageImpl<Vet>(Lists.newArrayList(helen())));
+		mockMvc.perform(get("/vets.html").param("page", "3").param("specialty", "radiology"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/vets.html?page=1&specialty=radiology"));
 	}
 
 	@Test

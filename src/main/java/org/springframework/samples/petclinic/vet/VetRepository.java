@@ -55,4 +55,15 @@ public interface VetRepository extends Repository<Vet, Integer> {
 	@Cacheable("vets")
 	Page<Vet> findAll(Pageable pageable) throws DataAccessException;
 
+	/**
+	 * Retrieve the <code>Vet</code>s having the given specialty, in Pages
+	 * @param name the specialty name
+	 * @param pageable paging information
+	 * @return a page of matching <code>Vet</code>s
+	 * @throws DataAccessException
+	 */
+	@Transactional(readOnly = true)
+	@Cacheable("vets")
+	Page<Vet> findBySpecialtiesName(String name, Pageable pageable) throws DataAccessException;
+
 }
