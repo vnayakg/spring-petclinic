@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Optional;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -83,6 +84,9 @@ class ClinicServiceTests {
 
 	@Autowired
 	protected VetRepository vets;
+
+	@Autowired
+	protected EntityManager entityManager;
 
 	private final Pageable pageable = Pageable.unpaged();
 
@@ -318,14 +322,12 @@ class ClinicServiceTests {
 		Owner owner = this.owners.findById(6).orElseThrow();
 		Pet pet = owner.getPet(7);
 		Visit visit = pet.getVisits().iterator().next();
-		int visitCount = pet.getVisits().size();
-
 		pet.getVisits().remove(visit);
 		this.owners.saveAndFlush(owner);
 
-		assertThat(this.owners.findById(6).orElseThrow().getPet(7).getVisits()).hasSize(visitCount - 1)
-			.extracting(Visit::getId)
-			.doesNotContain(visit.getId());
+		this.entityManager.clear();
+
+		assertThat(this.entityManager.find(Visit.class, visit.getId())).isNull();
 	}
 
 }
