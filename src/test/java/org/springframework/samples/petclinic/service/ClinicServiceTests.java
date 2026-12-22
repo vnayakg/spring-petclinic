@@ -312,4 +312,20 @@ class ClinicServiceTests {
 		assertThat(owner2.getPet("samepetname")).isNotNull();
 	}
 
+	@Test
+	@Transactional
+	void shouldDeleteVisitRemovedFromPet() {
+		Owner owner = this.owners.findById(6).orElseThrow();
+		Pet pet = owner.getPet(7);
+		Visit visit = pet.getVisits().iterator().next();
+		int visitCount = pet.getVisits().size();
+
+		pet.getVisits().remove(visit);
+		this.owners.saveAndFlush(owner);
+
+		assertThat(this.owners.findById(6).orElseThrow().getPet(7).getVisits()).hasSize(visitCount - 1)
+			.extracting(Visit::getId)
+			.doesNotContain(visit.getId());
+	}
+
 }

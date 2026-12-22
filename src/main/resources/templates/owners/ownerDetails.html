@@ -67,6 +67,13 @@
           <tr th:each="visit : ${pet.visits}">
             <td th:text="${#temporals.format(visit.date, 'yyyy-MM-dd')}"></td>
             <td th:text="${visit?.description}"></td>
+            <td>
+              <form th:if="${visit.date != null and visit.date.isAfter(#temporals.createToday())}"
+                th:action="@{/owners/{ownerId}/pets/{petId}/visits/{visitId}/cancel(ownerId=${owner.id},petId=${pet.id},visitId=${visit.id})}"
+                method="post">
+                <button type="submit" class="btn btn-primary btn-sm" th:text="#{cancelVisit}">Cancel</button>
+              </form>
+            </td>
           </tr>
           <tr>
             <td><a th:href="@{__${owner.id}__/pets/__${pet.id}__/edit}" th:text="#{editPet}">Edit Pet</a></td>

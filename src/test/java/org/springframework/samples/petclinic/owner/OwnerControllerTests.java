@@ -33,6 +33,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -293,6 +294,24 @@ class OwnerControllerTests {
 			.andExpect(model().attribute("owner",
 					hasProperty("pets", hasItem(hasProperty("visits", hasSize(greaterThan(0)))))))
 			.andExpect(view().name("owners/ownerDetails"));
+	}
+
+	@Test
+	void showOwnerOffersCancelOnlyForFutureVisits() throws Exception {
+		Owner george = george();
+		Pet max = george.getPet("Max");
+		Visit today = new Visit();
+		today.setId(1);
+		today.setDate(LocalDate.now());
+		max.addVisit(today);
+		Visit upcoming = new Visit();
+		upcoming.setId(2);
+		max.addVisit(upcoming);
+		given(this.owners.findById(TEST_OWNER_ID)).willReturn(Optional.of(george));
+
+		mockMvc.perform(get("/owners/{ownerId}", TEST_OWNER_ID))
+			.andExpect(content().string(containsString("action=\"/owners/1/pets/1/visits/2/cancel\"")))
+			.andExpect(content().string(not(containsString("/visits/1/cancel"))));
 	}
 
 	@Test
